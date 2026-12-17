@@ -1,0 +1,95 @@
+
+import numpy as np
+from scipy.sparse import csr_matrix
+import matplotlib.pyplot as plt
+
+MU_FRICCION = 0.0350
+GAMMA_UNI = 0.0100
+ALPHA_VACIO = 0.9965
+ALPHA_ECOMP = 1.0 / 137.035999
+GAMMA_ROBIN = 1.5000
+BETA_POZO = 0.1700
+PHI_AUREO = (1.0 + np.sqrt(5.0)) / 2.0
+
+MU_UNIF = MU_FRICCION + ALPHA_ECOMP
+LAMBDA_LOG = float(np.log(1.0 / GAMMA_UNI))
+OMEGA_GARGANTA = ALPHA_VACIO - (LAMBDA_LOG * MU_UNIF)
+VENTANA_AUREA = 1.0 / (PHI_AUREO ** 2)
+XI_RUPTURA = float(OMEGA_GARGANTA + (BETA_POZO / 2.0) + (MU_FRICCION * 0.665))
+
+log_omega_ratio = np.linspace(-1.5, 1.5, 180)
+resonancia_transicion = 100.0 * np.exp(-2.8 * (log_omega_ratio ** 2))
+ancho_ventana_reson = float(np.sum(resonancia_transicion > 50.0) / len(log_omega_ratio) * 100.0)
+
+flujo_fosforo = np.linspace(0.05, 1.05, 160)
+log_pO2_pal = -5.5 + 5.2 / (1.0 + np.exp(-OMEGA_GARGANTA * 15.0 * (flujo_fosforo - OMEGA_GARGANTA)))
+umbral_goe_p = float(flujo_fosforo.item(int(np.flatnonzero(log_pO2_pal > -3.0).item(0))))
+salto_orden_magnitud = float(log_pO2_pal.item(-1) - log_pO2_pal.item(0))
+
+frec_milankovitch = np.linspace(0.05, 1.05, 160)
+peso_sinap_cult = 100.0 / (1.0 + np.exp(-OMEGA_GARGANTA * 14.5 * (frec_milankovitch - VENTANA_AUREA)))
+umbral_salto_cogn = float(frec_milankovitch.item(int(np.flatnonzero(peso_sinap_cult > 50.0).item(0))))
+
+ga_historia = np.linspace(4.2, 0.0, 211)
+asym_transfer_entropy = 0.85 * np.tanh(1.8 * (ga_historia - 2.25)) - 0.35 * np.exp(-((ga_historia - 0.0) / 0.45) ** 2)
+ga_inversion_gaia = float(ga_historia.item(int(np.flatnonzero(asym_transfer_entropy < 0.0).item(0))))
+
+print("=" * 78)
+print("   COEVOLUCIÓN GEOFÍSICA, GEOQUÍMICA Y MATERIA VIVA (MODELO U4 - I-4.4)")
+print("=" * 78)
+print(f"1. CONDICIÓN DE RESONANCIA TERMODINÁMICA (τ_mem ~ ω_amb⁻¹):")
+print(f"   Ventana Viable Resonancia (> 50%)    : {ancho_ventana_reson:.1f} % del espectro logarítmico")
+print("-" * 78)
+print(f"2. GRAN OXIDACIÓN (GOE — BIFURCACIÓN REDOX GLOBAL 2.4–2.1 Ga):")
+print(f"--> UMBRAL FLUJO NUTRIENTES / OZONO (O₃): Flujo P = {umbral_goe_p:.3f} (Invariante Ω = {OMEGA_GARGANTA:.4f})")
+print(f"    Salto Presión Parcial Oxígeno (pO₂) : +{salto_orden_magnitud:.2f} órdenes de magnitud")
+print("-" * 78)
+print(f"3. INESTABILIDAD CUATERNARIA (MILANKOVITCH) Y SALTO COGNITIVO:")
+print(f"--> UMBRAL DESACOPLAMIENTO (w_S + w_C)  : Frecuencia ω_Mil = {umbral_salto_cogn:.3f} (Ventana Áurea 1/φ² = {VENTANA_AUREA:.3f})")
+print("-" * 78)
+print(f"4. INVERSIÓN DE ENTROPÍA DE TRANSFERENCIA (ΔT = T_Ψ->I - T_I->Ψ < 0):")
+print(f"--> TRANSICIÓN A PLANETA CO-EVOLUTIVO  : t = {ga_inversion_gaia:.2f} Ga (Dominio biótico/tecnosférico)")
+print("=" * 78)
+
+fig1 = plt.figure(figsize=(13.5, 4.9), dpi=300)
+
+ax1 = fig1.add_subplot(1, 2, 1)
+ax1.plot(log_omega_ratio, resonancia_transicion, '-', color='navy', lw=2.5, label='Eficiencia Acoplamiento Resonante ($\\tau_{mem} \\sim \\omega_{amb}^{-1}$) [%]')
+ax1.axvspan(-0.5, 0.5, color='forestgreen', alpha=0.15, label='Ventana de Transición Evolutiva (Resonancia Óptima)')
+ax1.set_title('A. Resonancia Termodinámica Tierra--Vida ($U_4$)')
+ax1.set_xlabel(r'Desajuste de Escalas $\log_{10}(\omega_{amb} \cdot \tau_{mem})$'); ax1.set_ylabel('Probabilidad de Transición Favorable [%]')
+ax1.set_ylim(0, 110); ax1.legend(fontsize=7.2, loc='upper right'); ax1.grid(True, alpha=0.3)
+
+ax2 = fig1.add_subplot(1, 2, 2)
+ax2.plot(flujo_fosforo, log_pO2_pal, '-', color='crimson', lw=2.5, label=r'Presión Parcial $\log_{10}(p\mathrm{O}_2 / \mathrm{PAL})$ (Biestabilidad GOE)')
+ax2.axvline(umbral_goe_p, color='navy', ls='--', lw=1.8, label=f'Bifurcación Silla-Nodo GOE ($\\Omega = {umbral_goe_p:.3f}$)')
+ax2.axhline(-3.0, color='gray', ls=':', lw=1.5, label='Umbral Escudo Fotoquímico de Ozono ($\\mathrm{O}_3$)')
+ax2.set_title('B. Gran Oxidación (2.4--2.1 Ga) como Bifurcación Redox ($U_4$)')
+ax2.set_xlabel('Flujo Normalizado de Nutrientes / Meteorización Continental'); ax2.set_ylabel(r'Oxígeno Atmosférico $\log_{10}(p\mathrm{O}_2 / \mathrm{PAL})$')
+ax2.set_ylim(-6.2, 0.4); ax2.legend(fontsize=7.2, loc='lower right'); ax2.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig1_resonancia_goe_biestabilidad_u4.png', dpi=300)
+plt.close(fig1)
+
+fig2 = plt.figure(figsize=(13.5, 4.9), dpi=300)
+
+ax2a = fig2.add_subplot(1, 2, 1)
+ax2a.plot(frec_milankovitch, peso_sinap_cult, '-', color='teal', lw=2.5, label='Peso Memoria Sináptica y Cultural $(w_S + w_C)$ [%]')
+ax2a.axvline(umbral_salto_cogn, color='forestgreen', ls='--', lw=1.8, label=f'Selección por Variabilidad ($1/\\phi^2 = {umbral_salto_cogn:.3f}$)')
+ax2a.axhline(50.0, color='gray', ls=':', lw=1.5, label='Umbral Saturación Adaptación Genética ($\\tau_{gen} \\gg \\omega_{Mil}^{-1}$)')
+ax2a.set_title('A. Oscilaciones de Milankovitch y Salto Cognitivo Cuaternario')
+ax2a.set_xlabel('Frecuencia Normalizada Forzamiento Glacial $\\omega_{Mil}$'); ax2a.set_ylabel('Desacoplamiento Memoria Rápida [%]')
+ax2a.set_ylim(0, 108); ax2a.legend(fontsize=7.1, loc='lower right'); ax2a.grid(True, alpha=0.3)
+
+ax2b = fig2.add_subplot(1, 2, 2)
+ax2b.plot(ga_historia, asym_transfer_entropy, '-', color='purple', lw=2.5, label=r'Asimetría Entropía Transferencia $\Delta T = T_{\Psi \to \mathcal{I}} - T_{\mathcal{I} \to \Psi}$')
+ax2b.axhline(0.0, color='black', ls='--', lw=1.6, label=f'Inversión Control Planetario ($t = {ga_inversion_gaia:.2f}$ Ga)')
+ax2b.invert_xaxis()
+ax2b.set_title('B. Inversión de Causalidad Geobiofísica en 4.2 Ga ($U_4$)')
+ax2b.set_xlabel('Edad Geológica [Miles de Millones de Años, Ga]'); ax2b.set_ylabel('Asimetría Neta $\\Delta T$ [bits]')
+ax2b.set_ylim(-1.1, 1.05); ax2b.legend(fontsize=7.2, loc='upper right'); ax2b.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig2_criogenico_milankovitch_entropia_u4.png', dpi=300)
+plt.close(fig2)
